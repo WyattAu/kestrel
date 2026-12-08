@@ -1,7 +1,7 @@
 //! Service supervisor (ADR 0004): panic containment + restart with
 //! exponential backoff and jitter; `ServiceDegraded` events are never
-//! silent. Backoff: 250 ms base, ×2, ±20% jitter, cap 5 min; reset after
-//! 5 min healthy.
+//! silent. Backoff: 250 ms base, ×2, deterministic jitter (+[0, 10%),
+//! loop-retry), cap 5 min; reset after 5 min healthy.
 
 use std::{panic::AssertUnwindSafe, time::Duration};
 
@@ -9,6 +9,7 @@ use kestrel_core::{
     error::KestrelError,
     protocol::{EngineEvent, ServiceId},
 };
+use loop_retry::{JitterMode, RetryConfig};
 use tokio_util::sync::CancellationToken;
 use tracing::instrument;
 
@@ -21,8 +22,9 @@ pub struct SupervisionConfig {
     pub base_backoff: Duration,
     /// Backoff multiplier.
     pub multiplier: f64,
-    /// Jitter fraction (±).
-    pub jitter: f64,
+    /// Restart delays get deterministic jitter (loop-retry `Deterministic`
+    /// mode, seeded per attempt; reproducible in tests).
+    pub jitter: bool,
     /// Maximum delay.
     pub cap: Duration,
     /// Healthy time that resets the backoff.
@@ -39,7 +41,7 @@ impl Default for SupervisionConfig {
         Self {
             base_backoff: Duration::from_millis(250),
             multiplier: 2.0,
-            jitter: 0.2,
+            jitter: true,
             cap: mins(5),
             reset_after: mins(5),
         }
@@ -52,37 +54,33 @@ impl Default for SupervisionConfig {
 /// clean shutdown.
 pub struct Supervisor;
 
-/// Deterministic jitter source (xorshift over the attempt counter) —
-/// reproducible in tests, no `rand` dependency.
-fn jitter(seed: u32) -> f64 {
-    let mut x = seed.wrapping_mul(2_655_443_576).wrapping_add(1);
-    x ^= x << 13;
-    x ^= x >> 17;
-    x ^= x << 5;
-    (f64::from(x % 1_000) / 1_000.0).min(0.999)
-}
-
 impl Supervisor {
     /// Computes the restart delay for an attempt under the given config.
-    // Duration arithmetic uses whole milliseconds (u64 domain) — no
-    // float casts on the hot path.
+    ///
+    /// Delay math lives in loop-retry (survey worklist #9): exponential
+    /// growth from `base_backoff`, capped at `cap`, then deterministic
+    /// jitter — `+[0, 10%)` of the capped delay, clamped to `cap` after
+    /// jittering — seeded per attempt, so the sequence is reproducible in
+    /// tests and identical across restarts of the same service state.
     #[must_use]
     pub fn backoff(cfg: &SupervisionConfig, attempt: u32, seed: u32) -> Duration {
-        // Durations are config-bounded; u128->u64 via try_from keeps the
-        // audited-cast lint quiet.
-        let base_ms = u64::try_from(cfg.base_backoff.as_millis()).unwrap_or(u64::MAX);
-        let cap_ms = u64::try_from(cfg.cap.as_millis()).unwrap_or(u64::MAX);
-        let mut ms = base_ms;
-        for _ in 1..attempt {
-            ms = ms.saturating_mul(2).min(cap_ms);
+        RetryConfig {
+            max_retries: 0,
+            initial_delay: cfg.base_backoff,
+            max_delay: cfg.cap,
+            backoff_multiplier: cfg.multiplier,
+            jitter: false,
+            // loop-retry attempts are 0-indexed; supervisor attempts
+            // start at 1 (first failure uses the plain base delay).
+            jitter_mode: if cfg.jitter {
+                JitterMode::Deterministic {
+                    seed: u64::from(seed),
+                }
+            } else {
+                JitterMode::None
+            },
         }
-        // Jitter scales within [1-j, 1+j]; ms is capped far below 2^53 so
-        // the rounding-to-u64 below is exact for our ranges.
-        let j = 1.0 + (jitter(seed) * 2.0 - 1.0) * cfg.jitter;
-        let scaled = f64::from(u32::try_from(ms.min(u64::from(u32::MAX))).unwrap_or(u32::MAX)) * j;
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let millis = scaled.max(0.0) as u64;
-        Duration::from_millis(millis)
+        .delay_for_attempt(attempt.saturating_sub(1))
     }
 
     /// Runs the supervision loop for one service.
@@ -265,7 +263,7 @@ mod tests {
         let cfg = SupervisionConfig {
             base_backoff: Duration::from_millis(5),
             multiplier: 1.0,
-            jitter: 0.0,
+            jitter: false,
             cap: Duration::from_millis(5),
             reset_after: Duration::from_mins(5),
         };
@@ -353,7 +351,7 @@ mod tests {
         let cfg = SupervisionConfig {
             base_backoff: Duration::from_millis(5),
             multiplier: 1.0,
-            jitter: 0.0,
+            jitter: false,
             cap: Duration::from_millis(5),
             reset_after: Duration::from_mins(5),
         };

@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 kestrel-core = { workspace = true }
+loop-retry = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 thiserror = { workspace = true }

@@ -56,6 +56,9 @@ kestrel-calcard = { path = "crates/kestrel-calcard", version = "0.1.0" }
 kestrel-engine = { path = "crates/kestrel-engine", version = "0.1.0" }
 kestrel-plugin = { path = "crates/kestrel-plugin", version = "0.1.0" }
 
+# Retry/backoff (survey 2026-12-04, worklist #9)
+loop-retry = "0.2"
+
 # Async runtime (requirements §1.1)
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "fs", "signal", "process", "parking_lot"] }
 tokio-util = { version = "0.7", features = ["rt"] }
@@ -117,6 +120,9 @@ keyring = { version = "3", features = ["async-secret-service", "windows-native",
 zeroize = { version = "1", features = ["zeroize_derive"] }
 hmac = "0.12"
 pbkdf2 = { version = "0.12", default-features = false, features = ["simple"] }
+# Estate canonical base64/hex (survey 2026-12-04); unpublished upstream —
+# pinned rev, same consumption pattern as cryptopals.
+crypto-primitives = { git = "https://github.com/WyattAu/crypto-primitives", rev = "f38948a0ec69c1a8b0efbbdea0f4b7f8d1c04663" }
 # Extracted kestrel OAuth2/OIDC primitives (PKCE/loopback/token/providers).
 oauth-toolkit = "0.2"
 

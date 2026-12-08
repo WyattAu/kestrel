@@ -115,7 +115,8 @@ IDLE wake, restart revalidation per ADR 0004).
     `next_attempt_at = now + backoff(retry_count)`, emit `OutboxRetry`.
   - Permanent failure (5xx reject, bad recipient) ⇒ emit
     `MailFailed { permanent: true }`; row kept as draft.
-- Backoff table: 30 s, 2 m, 8 m, 30 m, 2 h, then every 6 h (±20 % jitter),
+- Backoff table: 30 s, 2 m, 8 m, 30 m, 2 h, then every 6 h (deterministic
+  +[0, 10%) jitter via loop-retry, seeded by the retry counter),
   capped `retry_count` from config (default 12) ⇒ `RetryExhausted` (draft
   preserved).
 - Offline mutations journal: flag/move/delete commands while offline are

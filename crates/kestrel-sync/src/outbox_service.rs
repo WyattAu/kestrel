@@ -11,6 +11,7 @@ use kestrel_core::{
     protocol::EngineEvent,
     store_model::{MailStore, OutboxRow},
 };
+use loop_retry::{JitterMode, RetryConfig};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -57,22 +58,29 @@ impl OutboxService {
         }
     }
 
-    /// Backoff for a retry count, with deterministic jitter (±20%).
+    /// Backoff for a retry count: the spec ladder (sync-engine.md §6) with
+    /// deterministic jitter from loop-retry — `+[0, 10%)` of the rung,
+    /// clamped after jitter — seeded by the retry counter, so the sequence
+    /// is stable for tests (survey worklist #9).
     #[must_use]
     pub fn backoff_for(retry_count: u32) -> Duration {
-        // clippy::cast_precision_loss: schedule values are far below 2^52.
-        #[allow(
-            clippy::cast_precision_loss,
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss
-        )]
-        {
-            let idx = (retry_count.saturating_sub(1)) as usize % BACKOFF_SCHEDULE_MS.len();
-            let base = BACKOFF_SCHEDULE_MS[idx];
-            // Jitter derived from the retry counter: stable for tests.
-            let jitter = 1.0 + (f64::from(retry_count % 10) / 25.0) - 0.2;
-            Duration::from_millis((base as f64 * jitter) as u64)
+        let idx =
+            usize::try_from(retry_count.saturating_sub(1)).unwrap_or(0) % BACKOFF_SCHEDULE_MS.len();
+        let base = BACKOFF_SCHEDULE_MS[idx];
+        // Flat schedule (multiplier 1.0) whose cap includes the +10%
+        // jitter headroom, so the crate's clamp-after-jitter never
+        // truncates the band.
+        RetryConfig {
+            max_retries: 0,
+            initial_delay: Duration::from_millis(base),
+            max_delay: Duration::from_millis(base.saturating_add(base / 10)),
+            backoff_multiplier: 1.0,
+            jitter: false,
+            jitter_mode: JitterMode::Deterministic {
+                seed: u64::from(retry_count),
+            },
         }
+        .delay_for_attempt(0)
     }
 
     /// Flush loop until cancellation. Each pass drains all due entries.

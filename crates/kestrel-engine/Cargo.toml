@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 kestrel-core = { workspace = true }
+loop-retry = { workspace = true }
 futures = { workspace = true }
 uuid = { workspace = true }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }

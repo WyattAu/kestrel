@@ -8,6 +8,8 @@
 
 use std::{sync::Arc, time::Duration};
 
+use loop_retry::JitterMode;
+
 use kestrel_core::{
     clock::{Clock as _, FakeClock},
     paths::Paths,
@@ -125,25 +127,32 @@ async fn next_event(rx: &mut tokio::sync::mpsc::Receiver<EngineEvent>) -> Engine
 
 /// Pins the documented backoff ladder (sync-engine.md §6): 30 s → 2 m →
 /// 8 m → 30 m → 2 h → 6 h, capping at the 6 h rung, cycling mod 12, with
-/// deterministic ±20% jitter derived from the retry counter.
+/// deterministic `+[0, 10%)` jitter from loop-retry seeded by the retry
+/// counter (survey worklist #9).
 #[test]
 fn backoff_schedule_matches_spec() {
     // The spec ladder, restated: six distinct rungs up to 6 h, then cycling
-    // mod 12 back through the schedule.
+    // mod 12 back through the schedule. Jitter comes from loop-retry's
+    // deterministic source — `+[0, 10%)` of the rung, clamped after
+    // jittering — the same factor `backoff_for` applies internally.
+    const LADDER_MS: [u64; 12] = [
+        30_000, 120_000, 480_000, 1_800_000, 7_200_000, 21_600_000, 21_600_000, 21_600_000,
+        21_600_000, 21_600_000, 21_600_000, 21_600_000,
+    ];
     fn spec_backoff(attempt: u32) -> Duration {
-        const LADDER_MS: [u64; 12] = [
-            30_000, 120_000, 480_000, 1_800_000, 7_200_000, 21_600_000, 21_600_000, 21_600_000,
-            21_600_000, 21_600_000, 21_600_000, 21_600_000,
-        ];
+        let idx = usize::try_from(attempt.saturating_sub(1)).unwrap_or(0) % LADDER_MS.len();
+        let base = LADDER_MS[idx];
+        let factor = JitterMode::deterministic_factor(u64::from(attempt), 0);
+        // Same op order as RetryConfig::delay_for_attempt, including the
+        // clamp to base + 10% (a no-op here: factor < 1.0).
         #[allow(
             clippy::cast_precision_loss,
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss
         )]
         {
-            let idx = usize::try_from(attempt.saturating_sub(1)).unwrap_or(0) % LADDER_MS.len();
-            let jitter = 1.0 + f64::from(attempt % 10) / 25.0 - 0.2;
-            Duration::from_millis((LADDER_MS[idx] as f64 * jitter) as u64)
+            let jittered = base as f64 + (base as f64 * 0.1) * factor;
+            Duration::from_millis(jittered.min((base + base / 10) as f64) as u64)
         }
     }
     for attempt in 1_u32..=24 {
@@ -157,9 +166,18 @@ fn backoff_schedule_matches_spec() {
             OutboxService::backoff_for(attempt),
             OutboxService::backoff_for(attempt)
         );
+        // Jitter only ever adds, and stays within the +10% band.
+        let base =
+            LADDER_MS[usize::try_from(attempt.saturating_sub(1)).unwrap_or(0) % LADDER_MS.len()];
+        let d = u64::try_from(OutboxService::backoff_for(attempt).as_millis()).unwrap();
+        assert!(
+            (base..=base + base / 10).contains(&d),
+            "attempt {attempt}: delay {d}ms outside [{base}, {}]ms",
+            base + base / 10
+        );
     }
-    // First rung: 30 s base with attempt-1 jitter.
-    assert_eq!(OutboxService::backoff_for(1), Duration::from_millis(25_200));
+    // First rung: 30 s base with attempt-1 deterministic jitter.
+    assert_eq!(OutboxService::backoff_for(1), Duration::from_millis(31_699));
 }
 
 /// A transient SMTP failure marks the row for retry with the backoff offset

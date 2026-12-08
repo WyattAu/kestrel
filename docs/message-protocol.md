@@ -180,8 +180,8 @@ Rules:
 
 - Each service: bounded inbox + main loop + `CancellationToken`.
 - Panic containment: `tokio::spawn` + `JoinHandle::await` wrapper in the
-  supervisor; restart backoff = exponential (250 ms base, ×2, jitter ±20%,
-  cap 5 min), reset after 5 min healthy.
+  supervisor; restart backoff = exponential (250 ms base, ×2, deterministic
+  jitter +[0, 10%) via loop-retry, cap 5 min), reset after 5 min healthy.
 - On restart, a service MUST revalidate its persisted state before resuming
   (e.g., SyncService performs `UIDVALIDITY` reconciliation, requirements
   §2.2).
