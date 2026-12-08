@@ -8,8 +8,6 @@
 
 use std::{sync::Arc, time::Duration};
 
-use loop_retry::JitterMode;
-
 use kestrel_core::{
     clock::{Clock as _, FakeClock},
     paths::Paths,
@@ -21,6 +19,7 @@ use kestrel_core::{
 };
 use kestrel_storage::{BlobStore, NewAccount, StorageHandle, StorageService};
 use kestrel_sync::{ConnectParams, OutboxService, Security, SmtpParams, SmtpSecurity};
+use loop_retry::JitterMode;
 use tokio_rustls::TlsConnector;
 use tokio_util::sync::CancellationToken;
 
