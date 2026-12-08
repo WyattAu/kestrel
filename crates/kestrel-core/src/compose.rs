@@ -265,7 +265,7 @@ fn encode_header(value: &str) -> String {
     }
     // B-encoding over UTF-8, wrapped per RFC 2047 (75-char line limit is
     // handled by generators tolerant to long encoded words; we chunk at 60).
-    let b64 = base64_impl::encode(value.as_bytes());
+    let b64 = crypto_primitives::base64::base64_encode(value.as_bytes());
     let mut out = String::new();
     let mut rest = b64.as_str();
     // Single word when short enough.
@@ -352,40 +352,10 @@ fn rfc5322_date(unix_ms: i64) -> String {
     )
 }
 
-/// Minimal base64 (standard alphabet, padded) — avoids a dependency for the
-/// one call site; verified against vectors below.
-mod base64_impl {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub(super) fn encode(data: &[u8]) -> String {
-        let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-        for chunk in data.chunks(3) {
-            let b = [
-                chunk[0],
-                chunk.get(1).copied().unwrap_or(0),
-                chunk.get(2).copied().unwrap_or(0),
-            ];
-            let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-            out.push(ALPHABET[(n >> 18) as usize & 63] as char);
-            out.push(ALPHABET[(n >> 12) as usize & 63] as char);
-            out.push(if chunk.len() > 1 {
-                ALPHABET[(n >> 6) as usize & 63] as char
-            } else {
-                '='
-            });
-            out.push(if chunk.len() > 2 {
-                ALPHABET[n as usize & 63] as char
-            } else {
-                '='
-            });
-        }
-        out
-    }
-}
-
-/// Wraps base64 into 76-char lines with CRLF (RFC 5322 line discipline).
+/// Wraps base64 into 76-char lines with CRLF (RFC 5322 line discipline). The
+/// encoding itself is the estate canonical impl (crypto-primitives).
 fn base64_wrap(data: &[u8]) -> String {
-    let encoded = base64_impl::encode(data);
+    let encoded = crypto_primitives::base64::base64_encode(data);
     let mut out = String::with_capacity(encoded.len() + encoded.len() / 76 * 2);
     for (i, c) in encoded.chars().enumerate() {
         if i > 0 && i % 76 == 0 {
@@ -528,17 +498,6 @@ mod tests {
             rfc5322_date(1_787_920_496_000),
             "Fri, 28 Aug 2026 12:34:56 +0000"
         );
-    }
-
-    #[test]
-    fn base64_vectors() {
-        assert_eq!(base64_impl::encode(b""), "");
-        assert_eq!(base64_impl::encode(b"f"), "Zg==");
-        assert_eq!(base64_impl::encode(b"fo"), "Zm8=");
-        assert_eq!(base64_impl::encode(b"foo"), "Zm9v");
-        assert_eq!(base64_impl::encode(b"foob"), "Zm9vYg==");
-        assert_eq!(base64_impl::encode(b"fooba"), "Zm9vYmE=");
-        assert_eq!(base64_impl::encode(b"foobar"), "Zm9vYmFy");
     }
 
     #[test]
