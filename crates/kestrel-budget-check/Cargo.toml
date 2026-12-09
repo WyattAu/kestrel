@@ -1,6 +1,6 @@
 [package]
 name = "kestrel-budget-check"
-description = "CI budget gate: committed P50/P99 percentile budgets vs criterion output (estate standard §5), via percentile-kit"
+description = "CI budget gate: committed P50/P99 (+P99.9) percentile budgets vs criterion output (estate standard §5), via percentile-kit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,6 +15,9 @@ workspace = true
 [dependencies]
 percentile-kit = { workspace = true }
 thiserror = { workspace = true }
+# The P99.9 tier: percentile-kit 0.1's Budget schema has no `p999`
+# field, so the kestrel-local `[[budget999]]` table is parsed here.
+toml = { workspace = true }
 # No workspace-hack dependency: this is a standalone CI gate, and a
 # release-profile build of the workspace-hack feature union would pull
 # the GUI font stack (yeslogic-fontconfig-sys) into the benches job,
@@ -23,4 +26,3 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-toml = { workspace = true }

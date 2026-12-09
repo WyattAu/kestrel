@@ -6,7 +6,8 @@
 # second, percentile-explicit gate alongside the criterion-baseline and
 # SLA gates in .github/workflows/ci.yml, which keep enforcing mean
 # regressions; here the criterion output is re-checked at the
-# percentile level (P99 = nearest-rank over criterion's sampled data).
+# percentile level (P99 = nearest-rank over criterion's sampled data;
+# P99.9 = nearest-rank 0.999 over the same samples).
 #
 # Schema (percentile-kit, deny_unknown_fields): `metric` names the bench
 # directory under target/criterion; `p50`/`p99` budgets and
@@ -15,6 +16,14 @@
 # SLA fail thresholds already enforced in ci.yml so both gates reference
 # the same numbers from the SLA doc; the 10% allowance matches the
 # baseline gate's regression tolerance.
+#
+# P99.9 tier (audit 2026-12-09): percentile-kit 0.1's `Budget` schema
+# has no `p999` field and rejects unknown keys, so the tier lives in
+# the kestrel-local `[[budget999]]` table below — invisible to
+# `check_budgets`, parsed and gated by kestrel-budget-check directly
+# (same units, same allowance semantics, n/a when a bench wrote no
+# sample.json). P99.99 waits for the percentile-kit read-side; it is
+# NOT added here ahead of it.
 
 # Ingest throughput SLA: >= 800 msgs/sec at 100 envelopes/batch, i.e.
 # <= 125 ms per batch (100 / 800 s). P50 only: the SLA is a mean-based
@@ -49,4 +58,25 @@ max_regression_pct = 10.0
 metric = "gui_cold_start/config_paths_viewport_state"
 p50 = 500_000_000.0
 p99 = 500_000_000.0
+max_regression_pct = 10.0
+
+# P99.9 gate — kestrel-local table (see the header note; parsed by
+# kestrel-budget-check, not by percentile-kit's schema). Same SLA fail
+# ceilings as the P99 rows above: these are pass/fail SLA thresholds,
+# not statistical claims. Ingest keeps no tail row — storage fsync
+# weather makes a 99.9th-percentile budget false-red prone there, so
+# tail coverage for ingest stays with the baseline gate.
+[[budget999]]
+metric = "search_100k/text_query_first_50"
+p999 = 50_000_000.0
+max_regression_pct = 10.0
+
+[[budget999]]
+metric = "tui_cold_start/config_paths_app_state"
+p999 = 150_000_000.0
+max_regression_pct = 10.0
+
+[[budget999]]
+metric = "gui_cold_start/config_paths_viewport_state"
+p999 = 500_000_000.0
 max_regression_pct = 10.0

@@ -424,8 +424,9 @@ jobs:
       - name: Enforce percentile budgets via percentile-kit (estate standard §5)
         # Second, percentile-explicit gate alongside the criterion
         # baselines above: percentile-budgets.toml commits P50/P99
-        # budgets (values = the SLA thresholds enforced above) and
-        # kestrel-budget-check — a thin wrapper over percentile-kit's
+        # budgets (values = the SLA thresholds enforced above) plus a
+        # kestrel-local [[budget999]] table (P99.9, audit 2026-12-09),
+        # and kestrel-budget-check — a thin wrapper over percentile-kit's
         # report feature (github.com/WyattAu/percentile-kit) — parses
         # the criterion output this job just produced. Parse-only: no
         # re-benching, so this adds compile-and-read latency only.
