@@ -9,18 +9,16 @@
 //! re-benching — so ci.yml runs it as a cheap second gate right after
 //! the bench run.
 //!
-//! P99.9 tier (audit 2026-12-09): percentile-kit 0.1's `Budget` schema
-//! has no `p999` field (and rejects unknown keys), so the committed
-//! `[[budget999]]` table — ignored by `check_budgets` — is parsed here
-//! and gated directly: observed P99.9 = nearest-rank 0.999 over the
-//! bench's `sample.json` per-iteration times (same units, ns), n/a
-//! (not gated) when the file or the budget value is absent. The
-//! P99.99 read-side lands with percentile-kit itself, not here.
+//! P99.9 (audit 2026-12-09 wave 2): percentile-kit 1.1 added the
+//! native `p999` budget field, so the tier is gated by the same
+//! `check_budgets` pass as P50/P99 — the kestrel-local `[[budget999]]`
+//! machinery this wrapper used to carry is gone. P99.99 stays out of
+//! criterion-backed gates: 100-sample benches cannot resolve it.
 //!
 //! [percentile-kit]: https://github.com/WyattAu/percentile-kit
 #![allow(clippy::print_stderr, clippy::print_stdout)]
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use percentile_kit::ReportError;
@@ -38,29 +36,6 @@ enum GateError {
     /// breached (`BudgetExceeded`).
     #[error(transparent)]
     Budget(#[from] ReportError),
-    /// The budgets file is not readable TOML, or a `[[budget999]]`
-    /// entry is malformed/unknown-keyed (the deny-unknown-fields
-    /// discipline percentile-kit applies to `[[budget]]`).
-    #[error("malformed budgets file: {0}")]
-    Malformed(String),
-    /// A gated P99.9 exceeded its committed budget beyond the
-    /// allowance.
-    #[error(
-        "P99.9 gate failed: {observed} ns exceeds the committed budget {budget} ns \
-         (+{regression_pct:+.1}% vs {max_regression_pct:.1}% allowed) for `{metric}`"
-    )]
-    P999Exceeded {
-        /// Bench directory name whose tail breached.
-        metric: String,
-        /// Observed P99.9, nanoseconds.
-        observed: f64,
-        /// Committed P99.9 budget, nanoseconds.
-        budget: f64,
-        /// Excess over the budget, in percent.
-        regression_pct: f64,
-        /// Allowed excess, in percent.
-        max_regression_pct: f64,
-    },
 }
 
 /// Parsed command line.
@@ -98,139 +73,14 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, GateError> {
 }
 
 /// Runs the gate: parse criterion output against the budgets, print the
-/// markdown table, hard-fail on the first breached P50/P99 budget, then
-/// gate the committed P99.9 tier the same way.
+/// markdown table, hard-fail on the first breached P50/P99/P99.9
+/// budget.
 fn run(args: &Args) -> Result<(), GateError> {
     let report = percentile_kit::check_budgets(&args.budgets, &args.criterion_dir)?;
     println!("{}", report.to_markdown());
     report.ensure_pass()?;
-    run_p999_gate(&args.budgets, &args.criterion_dir)?;
     println!("All percentile budgets within SLA.");
     Ok(())
-}
-
-/// One committed P99.9 budget from the kestrel-local `[[budget999]]`
-/// table (schema mirrors percentile-kit's `Budget`: `metric`,
-/// optional `p999`, `max_regression_pct`; unknown keys are rejected so
-/// typos fail loudly).
-#[derive(Debug)]
-struct P999Budget {
-    /// Criterion bench directory name.
-    metric: String,
-    /// Optional P99.9 budget, nanoseconds (`None` = not gated).
-    p999: Option<f64>,
-    /// Allowed excess over the budget, in percent.
-    max_regression_pct: f64,
-}
-
-/// Parses the `[[budget999]]` table out of the committed budgets file.
-/// The table is invisible to percentile-kit's `check_budgets` (its
-/// `BudgetsFile` schema only names `budget`), which is what lets the
-/// tier live in the same file while the published schema stays
-/// unchanged.
-fn load_budget999(budgets_path: &Path) -> Result<Vec<P999Budget>, GateError> {
-    let raw = std::fs::read_to_string(budgets_path).map_err(|e| GateError::Malformed(e.to_string()))?;
-    let file: toml::Value = toml::from_str(&raw).map_err(|e| GateError::Malformed(e.to_string()))?;
-    let entries = file
-        .get("budget999")
-        .and_then(toml::Value::as_array)
-        .map_or_else(|| Vec::new(), Clone::clone);
-    let allowed_keys = ["metric", "p999", "max_regression_pct"];
-    let mut budgets = Vec::with_capacity(entries.len());
-    for entry in &entries {
-        for key in entry.as_table().into_iter().flat_map(|t| t.keys()) {
-            if !allowed_keys.contains(&key.as_str()) {
-                return Err(GateError::Malformed(format!(
-                    "unknown key `{key}` in [[budget999]] (allowed: {allowed_keys:?})"
-                )));
-            }
-        }
-        let metric = entry
-            .get("metric")
-            .and_then(toml::Value::as_str)
-            .ok_or_else(|| GateError::Malformed("[[budget999]] entry missing `metric`".into()))?
-            .to_string();
-        let p999 = entry.get("p999").and_then(toml::Value::as_float);
-        let max_regression_pct = entry
-            .get("max_regression_pct")
-            .and_then(toml::Value::as_float)
-            .ok_or_else(|| {
-                GateError::Malformed(format!("[[budget999]] `{metric}` missing `max_regression_pct`"))
-            })?;
-        budgets.push(P999Budget {
-            metric,
-            p999,
-            max_regression_pct,
-        });
-    }
-    Ok(budgets)
-}
-
-/// Gates the P99.9 tier: nearest-rank 0.999 over each bench's
-/// `sample.json` (the file criterion already wrote; absent file or
-/// absent budget value = not gated), printed as its own PASS/FAIL
-/// table, then one `P999Exceeded` for the worst breach.
-fn run_p999_gate(budgets_path: &Path, criterion_dir: &Path) -> Result<(), GateError> {
-    let budgets = load_budget999(budgets_path)?;
-    if budgets.is_empty() {
-        return Ok(());
-    }
-    println!("P99.9 gate (nearest-rank over criterion sample.json):");
-    println!("| Metric | P99.9 | Regression | Status |");
-    println!("|---|---|---|---|");
-    let mut breaches: Vec<(String, f64, f64, f64, f64)> = Vec::new();
-    for budget in &budgets {
-        let Some(budget_ns) = budget.p999 else {
-            println!("| {} | n/a | — | SKIP (no p999 budget) |", budget.metric);
-            continue;
-        };
-        let observed = percentile_kit::parse_criterion_sample(
-            &criterion_dir.join(&budget.metric).join("new").join("sample.json"),
-        )
-        .ok()
-        .map(|mut per_iter| {
-            per_iter.sort_by(f64::total_cmp);
-            percentile_kit::nearest_rank(&per_iter, 0.999)
-        })
-        .flatten();
-        let Some(observed) = observed else {
-            println!("| {} | n/a | — | SKIP (no sample.json) |", budget.metric);
-            continue;
-        };
-        let regression_pct = (observed - budget_ns) / budget_ns * 100.0;
-        let pass = !regression_pct.is_nan() && regression_pct <= budget.max_regression_pct;
-        println!(
-            "| {} | {:.2} / ≤{:.2} | {regression_pct:+.1}% | {} |",
-            budget.metric,
-            observed,
-            budget_ns,
-            if pass { "PASS" } else { "FAIL" }
-        );
-        if !pass {
-            breaches.push((
-                budget.metric.clone(),
-                observed,
-                budget_ns,
-                regression_pct,
-                budget.max_regression_pct,
-            ));
-        }
-    }
-    breaches
-        .into_iter()
-        .max_by(|a, b| a.3.partial_cmp(&b.3).unwrap_or(std::cmp::Ordering::Equal))
-        .map_or(
-            Ok(()),
-            |(metric, observed, budget, regression_pct, max_regression_pct)| {
-                Err(GateError::P999Exceeded {
-                    metric,
-                    observed,
-                    budget,
-                    regression_pct,
-                    max_regression_pct,
-                })
-            },
-        )
 }
 
 fn main() -> ExitCode {
@@ -251,10 +101,7 @@ mod tests {
 
     /// The committed `percentile-budgets.toml` must parse against
     /// percentile-kit's real serde schema (`deny_unknown_fields`), so a
-    /// typo like `p999` or a stray key fails CI here — before any bench
-    /// time is spent. The kestrel-local `[[budget999]]` table (the
-    /// P99.9 tier percentile-kit 0.1 cannot express) is validated
-    /// manually with the same discipline.
+    /// stray key fails CI here — before any bench time is spent.
     #[test]
     fn committed_budgets_parse_into_percentile_kit_schema() {
         let raw = include_str!("../../../percentile-budgets.toml");
@@ -278,40 +125,13 @@ mod tests {
                 "`{}` has a sane max_regression_pct",
                 budget.metric
             );
-        }
-
-        // P99.9 tier: schema, sane values, and every entry names a
-        // [[budget]] metric (a tail budget for an unbudgeted bench is a
-        // wiring typo).
-        let budget999 = file
-            .get("budget999")
-            .and_then(toml::Value::as_array)
-            .expect("[[budget999]] array present");
-        assert!(!budget999.is_empty(), "at least one [[budget999]] entry");
-        let budgeted: Vec<&str> = budgets
-            .iter()
-            .filter_map(|e| e.get("metric").and_then(toml::Value::as_str))
-            .collect();
-        for entry in budget999 {
-            for key in entry.as_table().into_iter().flat_map(|t| t.keys()) {
+            if let Some(p999) = budget.p999 {
                 assert!(
-                    matches!(key.as_str(), "metric" | "p999" | "max_regression_pct"),
-                    "unknown key `{key}` in [[budget999]]"
+                    p999.is_finite() && p999 > 0.0,
+                    "`{}` p999 is a positive ns budget",
+                    budget.metric
                 );
             }
-            let metric = entry
-                .get("metric")
-                .and_then(toml::Value::as_str)
-                .expect("budget999 metric named");
-            assert!(budgeted.contains(&metric), "`{metric}` tail-gates a [[budget]] bench");
-            if let Some(p999) = entry.get("p999").and_then(toml::Value::as_float) {
-                assert!(p999.is_finite() && p999 > 0.0, "`{metric}` p999 is a positive ns budget");
-            }
-            let pct = entry
-                .get("max_regression_pct")
-                .and_then(toml::Value::as_float)
-                .expect("budget999 max_regression_pct present");
-            assert!(pct.is_finite() && pct >= 0.0, "`{metric}` has a sane max_regression_pct");
         }
     }
 
@@ -348,8 +168,7 @@ mod tests {
         let budgets_path = temp.path().join("percentile-budgets.toml");
         std::fs::write(
             &budgets_path,
-            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\np99 = 100.0\nmax_regression_pct = 10.0\n\
-             [[budget999]]\nmetric = \"ci_gate_probe\"\np999 = 200.0\nmax_regression_pct = 10.0\n",
+            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\np99 = 100.0\np999 = 200.0\nmax_regression_pct = 10.0\n",
         )
         .expect("write budgets");
         let args = Args {
@@ -369,34 +188,30 @@ mod tests {
 
         // P99 restored: a P99.9 breach (observed 100.0 ns = the single
         // tail sample; nearest-rank 0.999 over 100 samples is rank 100)
-        // must fail through the [[budget999]] path even though every
+        // must fail natively through check_budgets even though every
         // P50/P99 budget is met.
         std::fs::write(
             &budgets_path,
-            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\np99 = 100.0\nmax_regression_pct = 10.0\n\
-             [[budget999]]\nmetric = \"ci_gate_probe\"\np999 = 5.0\nmax_regression_pct = 10.0\n",
+            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\np99 = 100.0\np999 = 5.0\nmax_regression_pct = 10.0\n",
         )
         .expect("rewrite budgets");
         let err = run(&args).unwrap_err();
         assert!(
-            matches!(err, GateError::P999Exceeded { ref metric, observed, budget, .. }
-                if metric == "ci_gate_probe" && observed == 100.0 && budget == 5.0),
-            "P99.9 breach must fail the gate, got {err:?}"
+            matches!(err, GateError::Budget(ref e) if e.to_string().contains("ci_gate_probe")),
+            "P99.9 breach must fail the gate natively, got {err:?}"
         );
 
-        // Unknown keys in [[budget999]] must fail loudly (the
-        // deny-unknown-fields discipline the [[budget]] tier gets from
-        // percentile-kit).
+        // Unknown keys in [[budget]] must fail loudly (the
+        // deny-unknown-fields discipline percentile-kit applies).
         std::fs::write(
             &budgets_path,
-            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\nmax_regression_pct = 10.0\n\
-             [[budget999]]\nmetric = \"ci_gate_probe\"\np99 = 5.0\nmax_regression_pct = 10.0\n",
+            "[[budget]]\nmetric = \"ci_gate_probe\"\np50 = 90.0\np999_units = 5.0\nmax_regression_pct = 10.0\n",
         )
         .expect("rewrite budgets");
         let err = run(&args).unwrap_err();
         assert!(
-            matches!(err, GateError::Malformed(ref msg) if msg.contains("unknown key `p99`")),
-            "unknown [[budget999]] key must fail loudly, got {err:?}"
+            format!("{err:?}").contains("p999_units"),
+            "unknown [[budget]] key must fail loudly, got {err:?}"
         );
     }
 }
