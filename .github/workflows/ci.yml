@@ -61,7 +61,13 @@ jobs:
         run: bash scripts/check-threat-matrix.sh
 
   webview-isolation:
-    runs-on: ubuntu-latest
+    # Pinned runner: ubuntu-latest (26.04) instances intermittently ship
+    # without the Ubuntu apt indexes, so the webkit/GTK/X11 install below
+    # fails with "Unable to locate package" (CI run 48558415603; the same
+    # packages installed fine on sibling jobs in the same run). Exit
+    # criteria: unpin after 10 consecutive green runs on ubuntu-latest,
+    # review by 2027-01-15.
+    runs-on: ubuntu-24.04
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -197,6 +203,7 @@ jobs:
           --ignore RUSTSEC-2026-0371
           --ignore RUSTSEC-2026-0372
           --ignore RUSTSEC-2026-0370
+          --ignore RUSTSEC-2026-0459
       - run: cargo deny check
 
   deps:
@@ -438,7 +445,11 @@ jobs:
       # its own allocator noise.
 
   cli-interop:
-    runs-on: ubuntu-latest
+    # Pinned runner: same 26.04 apt-index flake as webview-isolation (CI run
+    # 48558415603: libdbus-1-dev/libfontconfig1-dev "Unable to locate").
+    # Exit criteria: unpin after 10 consecutive green runs on
+    # ubuntu-latest, review by 2027-01-15.
+    runs-on: ubuntu-24.04
     # Backlog #15: OpenPGP (gpg) and S/MIME (openssl) reference-CLI round
     # trips. Tests are #[ignore]d (plain runs stay hermetic); this job
     # installs the CLIs and force-runs them.

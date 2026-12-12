@@ -18,8 +18,7 @@
 //! [percentile-kit]: https://github.com/WyattAu/percentile-kit
 #![allow(clippy::print_stderr, clippy::print_stdout)]
 
-use std::path::PathBuf;
-use std::process::ExitCode;
+use std::{path::PathBuf, process::ExitCode};
 
 use percentile_kit::ReportError;
 

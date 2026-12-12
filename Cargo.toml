@@ -122,7 +122,7 @@ hmac = "0.12"
 pbkdf2 = { version = "0.12", default-features = false, features = ["simple"] }
 # Estate canonical base64/hex (survey 2026-12-04); unpublished upstream —
 # pinned rev, same consumption pattern as cryptopals.
-crypto-primitives = { git = "https://github.com/WyattAu/crypto-primitives", rev = "f38948a0ec69c1a8b0efbbdea0f4b7f8d1c04663" }
+crypto-primitives = { git = "https://github.com/WyattAu/crypto-primitives", rev = "f38948a0ec69c1a8b0efbbdea0f4b7f8d1c04663", version = "0.1.0" }
 # Extracted kestrel OAuth2/OIDC primitives (PKCE/loopback/token/providers).
 oauth-toolkit = "0.2"
 
