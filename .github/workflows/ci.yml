@@ -9,9 +9,13 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
 
+permissions:
+  contents: read
+
 jobs:
   fmt:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
@@ -21,6 +25,7 @@ jobs:
 
   clippy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -38,6 +43,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       # NOT KESTREL_-prefixed: Config::load treats every KESTREL_* var as
       # layered config and rejects unknown keys, so a KESTREL_PROPTOP_CASES
@@ -68,6 +74,7 @@ jobs:
     # criteria: unpin after 10 consecutive green runs on ubuntu-latest,
     # review by 2027-01-15.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -87,6 +94,7 @@ jobs:
 
   startup-harness:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Real-binary cold-start + idle-RSS measurement (backlog #3). Runs after
     # merge and on demand; builds both frontends in release.
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -117,6 +125,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -146,6 +155,7 @@ jobs:
 
   sqlx:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -170,6 +180,7 @@ jobs:
 
   doc:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -181,6 +192,7 @@ jobs:
 
   supply-chain:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -208,6 +220,7 @@ jobs:
 
   deps:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -219,6 +232,7 @@ jobs:
 
   docs-links:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Verify relative markdown links resolve
@@ -228,6 +242,7 @@ jobs:
     # ADR 0016: rustls is the sole transport-TLS backend; bans
     # reqwest::Client::new() (native-tls under feature unification).
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Enforce rustls-only transport TLS
@@ -237,6 +252,7 @@ jobs:
     # Pin hardware by setting the BENCH_RUNNER repository variable to a
     # self-hosted label (engineering-standards §5); default to GH-hosted.
     runs-on: ${{ vars.BENCH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -450,6 +466,7 @@ jobs:
     # Exit criteria: unpin after 10 consecutive green runs on
     # ubuntu-latest, review by 2027-01-15.
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     # Backlog #15: OpenPGP (gpg) and S/MIME (openssl) reference-CLI round
     # trips. Tests are #[ignore]d (plain runs stay hermetic); this job
     # installs the CLIs and force-runs them.
@@ -476,6 +493,7 @@ jobs:
 
   providers:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.event_name == 'workflow_dispatch'
     env:
       SCCACHE_GHA_ENABLED: "true"
@@ -503,6 +521,7 @@ jobs:
 
   mobile:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -525,6 +544,7 @@ jobs:
 
   mobile-cross:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # aarch64 only: the x86_64-android (emulator) leg cannot build the
     # engine's vendored OpenSSL — openssl-src emits SM4/VAES asm the NDK
     # assembler rejects (tracked in issue #18). The realistic device target
@@ -581,6 +601,7 @@ jobs:
 
   fuzz:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # cargo-fuzz drives rustc with -Z flags (libFuzzer + ASan): nightly is
     # mandatory. RUSTUP_TOOLCHAIN forces nightly over rust-toolchain.toml's
     # pinned stable channel. The taiki cargo-fuzz release binary is built for
@@ -621,6 +642,7 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

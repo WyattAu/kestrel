@@ -8,9 +8,13 @@ on:
         description: 'Fuzz duration in seconds'
         required: false
         default: '600'
+permissions:
+  contents: read
+
 jobs:
   fuzz-deep:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # cargo-fuzz needs nightly (-Z flags); RUSTUP_TOOLCHAIN overrides the
     # stable channel pinned in rust-toolchain.toml. The taiki cargo-fuzz
     # release binary is musl-built, so cargo-fuzz defaults the fuzz target to
