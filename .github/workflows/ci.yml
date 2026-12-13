@@ -17,42 +17,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  fmt:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@nightly
-        with:
-          components: rustfmt
-      - run: cargo +nightly fmt --all --check
+  quality:
+    # CI-CORE M2: kit-covered gates (fmt, clippy, test, deny, machete)
+    # are inherited from rust-kit@kit-v1. Coverage stays bespoke below:
+    # the kit gates at 70/80/90% by tier and kestrel's floor is 75% on
+    # kestrel-core (issue #10).
+    uses: WyattAu/engineering-standards/.github/workflows/rust-kit.yml@kit-v1
+    with:
+      tier: c
+      all-features: true
+      machete: true
 
-  clippy:
+  threat-matrix:
+    # Preserved from the old test job: the kit runs the suite, but this
+    # repo-specific gate (threat-model §7) has no kit equivalent.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      SCCACHE_GHA_ENABLED: "true"
-      RUSTC_WRAPPER: sccache
-    steps:
-      - uses: actions/checkout@v4
-      - uses: mozilla-actions/sccache-action@v0.0.11
-      - name: sccache stats
-        run: sccache --start-server || true
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: sudo rm -f /etc/apt/sources.list.d/google-chrome*.list; sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsqlite3-dev pkg-config
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      # NOT KESTREL_-prefixed: Config::load treats every KESTREL_* var as
-      # layered config and rejects unknown keys, so a KESTREL_PROPTOP_CASES
-      # here broke every config test (unknown field: proptop_cases).
-      PROPTEST_CASES: "256"
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
     steps:
@@ -66,7 +47,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --workspace
       - name: Enforce threat-model §7 test matrix
         run: bash scripts/check-threat-matrix.sh
 
@@ -220,19 +200,9 @@ jobs:
           --ignore RUSTSEC-2026-0372
           --ignore RUSTSEC-2026-0370
           --ignore RUSTSEC-2026-0459
-      - run: cargo deny check
-
-  deps:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-machete
-      - name: Check for unused dependencies
-        run: cargo machete
+      # rust-kit's deny job covers advisories/licenses/bans; sources stays
+      # here because the kit does not run that check.
+      - run: cargo deny check sources
 
   docs-links:
     runs-on: ubuntu-latest
