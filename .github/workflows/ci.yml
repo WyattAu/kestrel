@@ -1,3 +1,6 @@
+# CI-CORE C1 exception (declared 2026-12-13, ADR-0032): OS-matrix gate with
+# system dependencies (apt) rust-kit cannot install; the kit is Linux-only.
+# The plain cargo jobs may still migrate later via an apt-packages input.
 name: CI
 
 on:
