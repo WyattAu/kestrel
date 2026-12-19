@@ -171,15 +171,17 @@ fn provider_for(addr: SocketAddr) -> MailProvider {
 /// One simulated day: refresh unattended, retrying transient failures with
 /// capped exponential backoff. Returns (outcome, transient attempts seen).
 async fn simulated_day(
-    http: &reqwest::Client,
     provider: &MailProvider,
     creds: &CredentialService,
     account: AccountId,
 ) -> (RefreshOutcome, u32) {
+    // rustls-pinned per ADR 0016 (loopback http, but policy is uniform);
+    // legacy 0.12 client is what oauth-toolkit-backed flows accept.
+    let http = kestrel_crypto::oauth::shared_http_client().expect("shared http client");
     let mut backoff = Duration::from_millis(50);
     let mut transient_attempts = 0u32;
     for _ in 0..10 {
-        match oauth::refresh_unattended(http, provider, creds, account).await {
+        match oauth::refresh_unattended(&http, provider, creds, account).await {
             Ok(outcome @ (RefreshOutcome::Refreshed { .. } | RefreshOutcome::Rejected)) => {
                 return (outcome, transient_attempts);
             }
@@ -211,9 +213,6 @@ async fn integration_oauth_refresh_survives_seven_simulated_days_with_faults() {
         .set_refresh_token(account, &SecretString::new("refresh_seed".into()))
         .unwrap();
 
-    // rustls-pinned per ADR 0016 (loopback http, but policy is uniform).
-    let http = reqwest::Client::builder().use_rustls_tls().build().unwrap();
-
     let mut total_transient = 0u32;
     let mut last_refresh_token = "refresh_seed".to_string();
     let mut day_outcomes = Vec::new();
@@ -227,7 +226,7 @@ async fn integration_oauth_refresh_survives_seven_simulated_days_with_faults() {
             _ => {}
         }
 
-        let (outcome, transient) = simulated_day(&http, &provider, &creds, account).await;
+        let (outcome, transient) = simulated_day(&provider, &creds, account).await;
         assert!(
             matches!(outcome, RefreshOutcome::Refreshed { .. }),
             "day {day} must refresh, got {outcome:?}"
@@ -270,7 +269,7 @@ async fn integration_oauth_refresh_survives_seven_simulated_days_with_faults() {
     // Terminal rejection: a revoked token classifies as Rejected — the
     // account needs interactive re-auth, not endless retry.
     idp.reject_refresh.store(true, Ordering::SeqCst);
-    let (outcome, transient) = simulated_day(&http, &provider, &creds, account).await;
+    let (outcome, transient) = simulated_day(&provider, &creds, account).await;
     assert!(
         matches!(outcome, RefreshOutcome::Rejected),
         "revocation must classify as Rejected, got {outcome:?}"

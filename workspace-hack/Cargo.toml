@@ -22,6 +22,8 @@ anstyle = { version = "1" }
 anyhow = { version = "1" }
 arrayvec = { version = "0.7" }
 base64 = { version = "0.22" }
+bit-set = { version = "0.11" }
+bit-vec = { version = "0.10" }
 bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
 bytemuck = { version = "1", default-features = false, features = ["aarch64_simd", "derive", "extern_crate_alloc", "min_const_generics", "wasm_simd"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -31,7 +33,8 @@ crossbeam-utils = { version = "0.8" }
 crypto-common = { version = "0.1", default-features = false, features = ["std"] }
 deranged = { version = "0.5", features = ["serde"] }
 derive_more = { version = "2", features = ["add", "add_assign", "deref", "deref_mut", "display", "error", "from", "into", "is_variant", "mul", "not"] }
-digest = { version = "0.10", features = ["mac", "std"] }
+digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "std"] }
+digest-a6292c17cd707f01 = { package = "digest", version = "0.11" }
 either = { version = "1", features = ["serde", "use_std"] }
 fastrand = { version = "2" }
 fnv = { version = "1" }
@@ -53,7 +56,7 @@ idna = { version = "1" }
 image = { version = "0.25" }
 indexmap = { version = "2", features = ["serde"] }
 itertools = { version = "0.13" }
-lalrpop-util = { version = "0.20" }
+lalrpop-util = { version = "0.23" }
 libc = { version = "0.2" }
 libsqlite3-sys = { version = "0.37", default-features = false, features = ["bundled", "pkg-config", "unlock_notify", "vcpkg"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
@@ -62,7 +65,7 @@ lyon_extra = { version = "1" }
 lyon_geom = { version = "1", default-features = false, features = ["std"] }
 lyon_path = { version = "1", default-features = false, features = ["std"] }
 memchr = { version = "2" }
-miniz_oxide = { version = "0.8", features = ["simd"] }
+minimal-lexical = { version = "0.2", default-features = false, features = ["std"] }
 nom = { version = "7" }
 num-bigint = { version = "0.4", default-features = false, features = ["std"] }
 num-integer = { version = "0.1", default-features = false, features = ["i128", "std"] }
@@ -71,20 +74,17 @@ once_cell = { version = "1", features = ["critical-section"] }
 openssl = { version = "0.10", features = ["vendored"] }
 openssl-sys = { version = "0.9", default-features = false, features = ["bindgen", "vendored"] }
 percent-encoding = { version = "2" }
-petgraph = { version = "0.6" }
 portable-atomic = { version = "1", features = ["critical-section"] }
 potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
-ppv-lite86 = { version = "0.2", default-features = false, features = ["simd", "std"] }
 pulldown-cmark = { version = "0.13" }
 pulley-interpreter = { version = "48", default-features = false, features = ["disas", "interp", "std"] }
-rand-274715c4dabd11b0 = { package = "rand", version = "0.9" }
-rand-c38e5c1d305a1b54 = { package = "rand", version = "0.8", features = ["small_rng"] }
-rand_chacha = { version = "0.9", default-features = false, features = ["std"] }
+rand = { version = "0.8", features = ["small_rng"] }
 rand_core = { version = "0.6", default-features = false, features = ["std"] }
 regex = { version = "1" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
-reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["form", "json", "rustls"] }
+reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", features = ["json", "rustls-tls"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -97,7 +97,6 @@ smallvec = { version = "1", default-features = false, features = ["const_new", "
 sqlx-core = { version = "0.9", features = ["_rt-tokio", "_tls-rustls-ring-webpki", "any", "migrate", "offline"] }
 sqlx-sqlite = { version = "0.9", default-features = false, features = ["bundled", "deserialize", "load-extension", "migrate", "offline", "unlock-notify"] }
 stable_deref_trait = { version = "1" }
-string_cache = { version = "0.8" }
 strum = { version = "0.28", default-features = false, features = ["derive", "std"] }
 thiserror = { version = "2" }
 time = { version = "0.3", features = ["local-offset", "macros", "serde-well-known"] }
@@ -117,7 +116,7 @@ writeable = { version = "0.6", default-features = false, features = ["alloc"] }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
-zeroize = { version = "1", features = ["derive"] }
+zeroize = { version = "1", features = ["zeroize_derive"] }
 zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 zstd = { version = "0.13", features = ["experimental"] }
@@ -130,16 +129,17 @@ anstyle = { version = "1" }
 anyhow = { version = "1" }
 arrayvec = { version = "0.7" }
 base64 = { version = "0.22" }
+bit-set = { version = "0.11" }
+bit-vec = { version = "0.10" }
 bitflags = { version = "2", default-features = false, features = ["serde", "std"] }
 bytemuck = { version = "1", default-features = false, features = ["aarch64_simd", "derive", "extern_crate_alloc", "min_const_generics", "wasm_simd"] }
 cc = { version = "1", default-features = false, features = ["parallel"] }
 cranelift-bitset = { version = "0.135", default-features = false, features = ["enable-serde"] }
 crc32fast = { version = "1" }
 crossbeam-utils = { version = "0.8" }
-crypto-common = { version = "0.1", default-features = false, features = ["std"] }
 derive_more = { version = "2", features = ["add", "add_assign", "deref", "deref_mut", "display", "error", "from", "into", "is_variant", "mul", "not"] }
 derive_more-impl = { version = "2", features = ["add", "add_assign", "deref", "deref_mut", "display", "error", "from", "into", "is_variant", "mul", "not"] }
-digest = { version = "0.10", features = ["mac", "std"] }
+digest-a6292c17cd707f01 = { package = "digest", version = "0.11" }
 either = { version = "1", features = ["serde", "use_std"] }
 fastrand = { version = "2" }
 form_urlencoded = { version = "1" }
@@ -159,7 +159,7 @@ idna = { version = "1" }
 image = { version = "0.25" }
 indexmap = { version = "2", features = ["serde"] }
 itertools = { version = "0.13" }
-lalrpop-util = { version = "0.20" }
+lalrpop-util = { version = "0.23" }
 libc = { version = "0.2" }
 libsqlite3-sys = { version = "0.37", default-features = false, features = ["bundled", "pkg-config", "unlock_notify", "vcpkg"] }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
@@ -168,38 +168,34 @@ lyon_extra = { version = "1" }
 lyon_geom = { version = "1", default-features = false, features = ["std"] }
 lyon_path = { version = "1", default-features = false, features = ["std"] }
 memchr = { version = "2" }
-miniz_oxide = { version = "0.8", features = ["simd"] }
+minimal-lexical = { version = "0.2", default-features = false, features = ["std"] }
 nom = { version = "7" }
 num-bigint = { version = "0.4", default-features = false, features = ["std"] }
 num-integer = { version = "0.1", default-features = false, features = ["i128", "std"] }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
 once_cell = { version = "1", features = ["critical-section"] }
 percent-encoding = { version = "2" }
-petgraph = { version = "0.6" }
 portable-atomic = { version = "1", features = ["critical-section"] }
 potential_utf = { version = "0.1", default-features = false, features = ["alloc", "zerovec"] }
-ppv-lite86 = { version = "0.2", default-features = false, features = ["simd", "std"] }
 pulldown-cmark = { version = "0.13" }
 pulley-interpreter = { version = "48", default-features = false, features = ["disas", "interp", "std"] }
-rand-c38e5c1d305a1b54 = { package = "rand", version = "0.8", features = ["small_rng"] }
+rand = { version = "0.8", features = ["small_rng"] }
 rand_core = { version = "0.6", default-features = false, features = ["std"] }
 regex = { version = "1" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf-inline", "perf-literal", "std", "unicode"] }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa-backtrack", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "rc", "result", "std"] }
-sha2 = { version = "0.10" }
 simd-adler32 = { version = "0.3" }
 slotmap = { version = "1", default-features = false, features = ["std"] }
 smallvec = { version = "1", default-features = false, features = ["const_new", "serde", "union"] }
 sqlx-core = { version = "0.9", features = ["_rt-tokio", "_tls-rustls-ring-webpki", "any", "migrate", "offline"] }
 sqlx-sqlite = { version = "0.9", default-features = false, features = ["bundled", "deserialize", "load-extension", "migrate", "offline", "unlock-notify"] }
 stable_deref_trait = { version = "1" }
-string_cache = { version = "0.8" }
 strum = { version = "0.28", default-features = false, features = ["derive", "std"] }
-syn = { version = "3", features = ["extra-traits", "full", "visit", "visit-mut"] }
+syn = { version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 thiserror = { version = "2" }
 time-macros = { version = "0.2", default-features = false, features = ["formatting", "parsing", "serde"] }
 tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
@@ -219,7 +215,7 @@ writeable = { version = "0.6", default-features = false, features = ["alloc"] }
 yoke = { version = "0.8", default-features = false, features = ["alloc", "derive"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
 zerofrom = { version = "0.1", default-features = false, features = ["alloc", "derive"] }
-zeroize = { version = "1", features = ["derive"] }
+zeroize = { version = "1", features = ["zeroize_derive"] }
 zerotrie = { version = "0.2", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 

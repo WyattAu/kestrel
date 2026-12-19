@@ -65,8 +65,8 @@ async fn obtain_access_token() -> (String, String) {
     let client_secret = env_or_skip("KESTREL_GMAIL_CLIENT_SECRET");
     let refresh_token = env_or_skip("KESTREL_GMAIL_REFRESH_TOKEN");
 
-    let http = reqwest::Client::builder()
-        .use_rustls_tls() // ADR 0016
+    let http = reqwest_legacy::Client::builder()
+        .use_rustls_tls() // ADR 0016 (0.12 legacy alias while oauth-toolkit needs it)
         .timeout(Duration::from_secs(30))
         .build()
         .expect("reqwest client");

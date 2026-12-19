@@ -192,7 +192,7 @@ pub fn parse_token_set(json: &str) -> CryptoResult<TokenSet> {
 /// [`CryptoError::OAuth`] on HTTP/protocol failure.
 #[instrument(skip_all)]
 pub async fn exchange_code(
-    http: &reqwest::Client,
+    http: &reqwest_legacy::Client,
     provider: &MailProvider,
     client_secret: Option<&SecretString>,
     code: &str,
@@ -218,7 +218,7 @@ pub async fn exchange_code(
 /// [`CryptoError::OAuth`] when the refresh is rejected (revoked/expired).
 #[instrument(skip_all)]
 pub async fn refresh(
-    http: &reqwest::Client,
+    http: &reqwest_legacy::Client,
     provider: &MailProvider,
     client_secret: Option<&SecretString>,
     refresh_token: &SecretString,
@@ -241,7 +241,7 @@ pub async fn refresh(
 /// [`CryptoError::OAuth`] when the refresh is rejected (revoked/expired).
 #[instrument(skip_all)]
 pub async fn refresh_access_token(
-    http: &reqwest::Client,
+    http: &reqwest_legacy::Client,
     token_endpoint: &str,
     client_id: &str,
     refresh_token: &str,
@@ -338,7 +338,7 @@ pub enum RefreshOutcome {
 /// credential store entirely (nothing to refresh). Transient and rejected
 /// refreshes are reported via the return value, not the error.
 pub async fn refresh_unattended(
-    http: &reqwest::Client,
+    http: &reqwest_legacy::Client,
     provider: &MailProvider,
     creds: &CredentialService,
     account: kestrel_core::ids::AccountId,
@@ -399,9 +399,9 @@ pub fn persist_refresh(
 /// # Errors
 /// [`CryptoError::OAuth`] when the client cannot be built (TLS backend
 /// initialization failure).
-pub fn shared_http_client() -> CryptoResult<std::sync::Arc<reqwest::Client>> {
+pub fn shared_http_client() -> CryptoResult<std::sync::Arc<reqwest_legacy::Client>> {
     Ok(std::sync::Arc::new(
-        reqwest::Client::builder()
+        reqwest_legacy::Client::builder()
             .use_rustls_tls()
             .build()
             .map_err(|e| CryptoError::OAuth(format!("http client: {e}")))?,
@@ -434,7 +434,7 @@ impl Default for RefreshWorkerConfig {
 #[derive(Clone)]
 pub struct RefreshWorkerSpec {
     /// Shared HTTP client (rustls-pinned per ADR 0016).
-    pub http: std::sync::Arc<reqwest::Client>,
+    pub http: std::sync::Arc<reqwest_legacy::Client>,
     /// Provider preset (token endpoint + client id).
     pub provider: MailProvider,
     /// Credential store backing the refresh token.
@@ -701,7 +701,7 @@ mod tests {
     async fn refresh_roundtrip_via_credential_service() {
         let (base, handle) = spawn_mock_token_server().await;
         // rustls-pinned per ADR 0016 (loopback http, but policy is uniform).
-        let http = reqwest::Client::builder().use_rustls_tls().build().unwrap();
+        let http = reqwest_legacy::Client::builder().use_rustls_tls().build().unwrap();
         // Gmail preset shape, token endpoint overridden with the mock
         // (the real preset URL would hit Google's production endpoint).
         let provider = MailProvider {
@@ -732,7 +732,7 @@ mod tests {
     async fn refresh_access_token_rejects_invalid_token() {
         let (base, handle) = spawn_mock_token_server().await;
         // rustls-pinned per ADR 0016 (loopback http, but policy is uniform).
-        let http = reqwest::Client::builder().use_rustls_tls().build().unwrap();
+        let http = reqwest_legacy::Client::builder().use_rustls_tls().build().unwrap();
         let err = refresh_access_token(&http, &format!("{base}/token"), "client", "bad")
             .await
             .expect_err("should fail");
@@ -747,7 +747,7 @@ mod tests {
     #[tokio::test]
     async fn refresh_access_token_network_error() {
         // rustls-pinned per ADR 0016 (loopback http, but policy is uniform).
-        let http = reqwest::Client::builder().use_rustls_tls().build().unwrap();
+        let http = reqwest_legacy::Client::builder().use_rustls_tls().build().unwrap();
         let err = refresh_access_token(&http, "http://127.0.0.1:1/nope", "client", "rt")
             .await
             .expect_err("should fail");

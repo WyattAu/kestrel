@@ -48,11 +48,7 @@ fn fixture_imap() -> ConnectParams {
         secret: SecretString::new("not-a-secret".into()),
         secret_override: None,
         mechanisms: vec![SaslMechanism::Plain],
-        tls: TlsConnector::from(Arc::new(
-            rustls::ClientConfig::builder()
-                .with_root_certificates(rustls::RootCertStore::empty())
-                .with_no_client_auth(),
-        )),
+        tls: TlsConnector::from(kestrel_crypto::tls_config(None).expect("test tls config")),
         sasl_factory: Arc::new(|mech, user, secret| {
             kestrel_crypto::sasl::start(mech, user, secret)
         }),

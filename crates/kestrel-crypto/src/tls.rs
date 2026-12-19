@@ -36,7 +36,14 @@ pub fn tls_config(extra_ca_pem: Option<&std::path::Path>) -> CryptoResult<Arc<Cl
     }
     let mut versions = vec![&rustls::version::TLS13];
     versions.push(&rustls::version::TLS12);
-    let config = ClientConfig::builder_with_protocol_versions(&versions)
+    // Explicit provider: the workspace graph carries both `ring` (reqwest
+    // 0.12 legacy alias) and `aws_lc_rs` (reqwest 0.13) rustls features, so
+    // process-level provider auto-detection is ambiguous — pick ring (the
+    // workspace-declared provider) instead of relying on install_default.
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&versions)
+        .map_err(|e| CryptoError::Tls(format!("tls protocol versions: {e}")))?
         .with_root_certificates(roots)
         .with_no_client_auth();
     Ok(Arc::new(config))

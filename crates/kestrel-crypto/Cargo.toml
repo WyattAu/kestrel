@@ -38,10 +38,16 @@ openssl = "0.10"
 # panic-on-malicious-PKESK in 1.x). OpenSSL crypto backend (production-ready
 # per Sequoia; system libssl). License exception per ADR 0012.
 sequoia-openpgp = { version = "2.4", default-features = false, features = ["crypto-openssl", "compression-deflate"] }
-# OAuth2 token endpoint + JMAP HTTP transport
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# OAuth2 token endpoint + JMAP HTTP transport (form = RFC 6749 body encoding,
+# opt-in since reqwest 0.13)
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "form"] }
 # OAuth2 flows (PKCE/loopback/token/provider presets) — extracted crate.
 oauth-toolkit = { workspace = true }
+# oauth-toolkit 0.4.x still requires reqwest 0.12 (no 0.13 release as of
+# 2026-12-17); this private alias supplies the 0.12 client type its call
+# sites expect while the rest of the workspace runs 0.13. Remove once
+# oauth-toolkit publishes a reqwest-0.13 release.
+reqwest-legacy = { package = "reqwest", version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 # Refresh-worker cancellation (shared token with the engine supervisor).
 tokio-util = { version = "0.7", features = ["rt"] }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
