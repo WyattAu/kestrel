@@ -129,7 +129,10 @@ oauth-toolkit = "0.2"
 # Percentile budgets (estate standard §5): report-only — parses
 # criterion output for the kestrel-budget-check CI gate; no tracker
 # runtime.
-percentile-kit = { version = "1", default-features = false, features = ["report"] }
+# Exactly pinned: 1.2.0's quantile read is O(n) rank selection
+# (select_nth_unstable_by) vs 1.1's full sort; the budget gate consumes
+# that read shape (QQ1 performance lane).
+percentile-kit = { version = "=1.2.0", default-features = false, features = ["report"] }
 
 # Testing
 proptest = "1"

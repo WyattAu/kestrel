@@ -128,7 +128,7 @@ CREATE TABLE messages (
 CREATE INDEX idx_messages_folder_date ON messages(folder_id, internal_date DESC);
 CREATE INDEX idx_messages_thread      ON messages(thread_id);
 CREATE INDEX idx_messages_msgid       ON messages(message_id);
-CREATE INDEX idx_messages_pending_idx ON messages(indexed_at) WHERE indexed_at IS NULL;
+CREATE INDEX idx_messages_pending_date ON messages(internal_date DESC) WHERE indexed_at IS NULL;
 
 CREATE TABLE parts (
     id          TEXT PRIMARY KEY,              -- PartId
