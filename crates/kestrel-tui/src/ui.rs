@@ -9,10 +9,17 @@ use ratatui::{
     widgets::{Block, Borders, Clear, List, ListItem, ListState, Paragraph, Wrap},
 };
 
+use units::time;
+
 use crate::{
     app::{AppState, Focus, Mode},
     html::{html_to_lines, osc8_link},
 };
+
+// units::time consts are u64; unix-ms civil math stays i64 (pre-1970
+// timestamps are negative). Exact, const-folded.
+#[allow(clippy::cast_possible_wrap)] // 86_400 << i64::MAX
+const DAY_SECS: i64 = time::SECS_PER_DAY as i64;
 
 /// Draws the full UI.
 pub fn draw(f: &mut Frame<'_>, state: &AppState) {
@@ -342,8 +349,8 @@ fn draw_mode_line(f: &mut Frame<'_>, state: &AppState, area: Rect) {
 fn format_date(unix_ms: i64) -> String {
     // Compact date: MM-DD HH:MM (civil-time math, no chrono).
     let secs = unix_ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
+    let days = secs.div_euclid(DAY_SECS);
+    let secs_of_day = secs.rem_euclid(DAY_SECS);
     let civil_days = days + 719_468;
     let era = civil_days.div_euclid(146_097);
     let day_of_era = civil_days.rem_euclid(146_097);

@@ -19,6 +19,8 @@ use mail_parser::{
     MimeHeaders, PartType,
 };
 
+use units::bytes;
+
 use crate::{
     clock::UnixMillis,
     error::{KestrelError, LimitKind},
@@ -28,9 +30,9 @@ use crate::{
 /// Maximum MIME tree nesting depth (threat model §4.2).
 pub const MAX_NESTING_DEPTH: usize = 64;
 /// Maximum size of a single decoded part.
-pub const MAX_PART_BYTES: u64 = 128 * 1024 * 1024;
+pub const MAX_PART_BYTES: u64 = 128 * bytes::MIB;
 /// Maximum total decoded size of a message.
-pub const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+pub const MAX_TOTAL_BYTES: u64 = 512 * bytes::MIB;
 /// Maximum number of header fields (per message or nested message).
 pub const MAX_HEADER_COUNT: usize = 1024;
 /// Maximum bytes of a single (unfolded) header line.

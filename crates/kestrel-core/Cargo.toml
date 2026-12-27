@@ -14,6 +14,7 @@ workspace = true
 tokio = { workspace = true, features = ["sync", "macros", "rt"] }
 tokio-util = { workspace = true }
 async-trait = { workspace = true }
+units-kit = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }

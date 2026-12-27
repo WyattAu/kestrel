@@ -1,3 +1,10 @@
+use units::time;
+
+// units::time consts are u64; unix-ms civil math stays i64 (pre-1970
+// timestamps are negative). Exact, const-folded.
+#[allow(clippy::cast_possible_wrap)] // 86_400 << i64::MAX
+const DAY_SECS: i64 = time::SECS_PER_DAY as i64;
+
 /// Civil-time formatting utilities for unix-ms timestamps.
 ///
 /// Pure arithmetic with no external dependencies; used by both TUI and GUI
@@ -6,8 +13,8 @@
 #[must_use]
 pub fn format_datetime(unix_ms: i64) -> String {
     let secs = unix_ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
+    let days = secs.div_euclid(DAY_SECS);
+    let secs_of_day = secs.rem_euclid(DAY_SECS);
     let (hours, mins, _secs) = (
         secs_of_day / 3600,
         (secs_of_day % 3600) / 60,
@@ -41,7 +48,7 @@ pub fn format_datetime(unix_ms: i64) -> String {
 #[must_use]
 pub fn format_datetime_full(unix_ms: i64) -> String {
     let secs = unix_ms.div_euclid(1000);
-    let secs_of_day = secs.rem_euclid(86_400);
+    let secs_of_day = secs.rem_euclid(DAY_SECS);
     let (hours, mins) = (secs_of_day / 3600, (secs_of_day % 3600) / 60);
     format!("{} {:02}:{:02}", format_datetime(unix_ms), hours, mins)
 }
@@ -54,7 +61,7 @@ use crate::clock::Clock as _;
 pub fn days_ago(unix_ms: i64) -> i64 {
     let now_ms = crate::clock::SystemClock.now_unix_ms();
     let diff_secs = (now_ms - unix_ms).div_euclid(1000);
-    diff_secs.div_euclid(86_400)
+    diff_secs.div_euclid(DAY_SECS)
 }
 
 /// Classifies a message timestamp into a date-group label for the UI.

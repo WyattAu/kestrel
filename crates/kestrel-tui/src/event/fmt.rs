@@ -1,7 +1,14 @@
 #![allow(clippy::wildcard_imports)] // sibling-module glue (issue #4)
 //! Display helpers: addresses, dates, sort/field labels, preview height.
 
+use units::time;
+
 use crate::app::AppState;
+
+// units::time consts are u64; unix-ms civil math stays i64 (pre-1970
+// timestamps are negative). Exact, const-folded.
+#[allow(clippy::cast_possible_wrap)] // 86_400 << i64::MAX
+const DAY_SECS: i64 = time::SECS_PER_DAY as i64;
 
 pub(crate) fn format_tui_address(addr: &kestrel_core::protocol::Address) -> String {
     match &addr.name {
@@ -12,8 +19,8 @@ pub(crate) fn format_tui_address(addr: &kestrel_core::protocol::Address) -> Stri
 
 pub(crate) fn format_internal_date(unix_ms: i64) -> String {
     let secs = unix_ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
+    let days = secs.div_euclid(DAY_SECS);
+    let secs_of_day = secs.rem_euclid(DAY_SECS);
     let (hours, mins, secs) = (
         secs_of_day / 3600,
         (secs_of_day % 3600) / 60,

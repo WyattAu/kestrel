@@ -126,6 +126,10 @@ crypto-primitives = { git = "https://github.com/WyattAu/crypto-primitives", rev 
 # Extracted kestrel OAuth2/OIDC primitives (PKCE/loopback/token/providers).
 oauth-toolkit = "0.2"
 
+# Unit-scale constants (estate L0 kit): binary/SI byte sizes + exact time
+# durations; one home, no silent re-derivation of 1024*1024-style literals.
+units-kit = "0.2"
+
 # Percentile budgets (estate standard §5): report-only — parses
 # criterion output for the kestrel-budget-check CI gate; no tracker
 # runtime.

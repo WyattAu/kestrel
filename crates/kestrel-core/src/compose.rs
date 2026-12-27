@@ -4,12 +4,19 @@
 
 use std::fmt::Write as _;
 
+use units::time;
+
 use crate::{
     clock::Clock,
     error::KestrelError,
     ids::IdGenerator,
     protocol::{Address, Draft, Priority},
 };
+
+// units::time consts are u64; unix-ms civil math stays i64 (pre-1970
+// timestamps are negative). Exact, const-folded.
+#[allow(clippy::cast_possible_wrap)] // 86_400 << i64::MAX
+const DAY_SECS: i64 = time::SECS_PER_DAY as i64;
 
 /// Builds the raw RFC 5322 bytes for a draft.
 ///
@@ -317,8 +324,8 @@ fn format_address(addr: &Address) -> String {
 fn rfc5322_date(unix_ms: i64) -> String {
     // Civil-time conversion (Howard Hinnant's algorithm); no chrono needed.
     let secs = unix_ms.div_euclid(1000);
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
+    let days = secs.div_euclid(DAY_SECS);
+    let secs_of_day = secs.rem_euclid(DAY_SECS);
     let (hours, mins, secs) = (
         secs_of_day / 3600,
         (secs_of_day % 3600) / 60,

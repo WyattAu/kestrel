@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 kestrel-core = { workspace = true }
 kestrel-engine = { workspace = true }
+units-kit = { workspace = true }
 tokio = { workspace = true }
 ratatui = "0.30"
 futures = { workspace = true }

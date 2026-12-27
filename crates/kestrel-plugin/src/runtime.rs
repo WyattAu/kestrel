@@ -25,6 +25,8 @@
 //! - `plugin_shutdown()` — graceful teardown
 //! - `plugin_handle_event(event_type, event_ptr, event_len)` — process event
 
+use units::limits;
+
 use crate::{
     error::PluginError,
     types::{Capability, PluginManifest},
@@ -64,7 +66,7 @@ pub struct RuntimeConfig {
 impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
-            max_memory: 64 * 1024 * 1024,  // 64 MB
+            max_memory: 64 * limits::MIB,  // 64 MB
             max_execution_time: 5_000_000, // 5 seconds
             max_api_calls: 100,
             fuel_per_call: 10_000_000, // ~10M wasm operators per call
@@ -551,7 +553,7 @@ mod tests {
     #[test]
     fn runtime_config_defaults() {
         let config = RuntimeConfig::default();
-        assert_eq!(config.max_memory, 64 * 1024 * 1024);
+        assert_eq!(config.max_memory, 64 * limits::MIB);
         assert_eq!(config.max_execution_time, 5_000_000);
         assert_eq!(config.max_api_calls, 100);
         assert_eq!(config.fuel_per_call, 10_000_000);
@@ -647,13 +649,13 @@ mod tests {
     #[test]
     fn executor_config_accessible() {
         let config = RuntimeConfig {
-            max_memory: 128 * 1024 * 1024,
+            max_memory: 128 * limits::MIB,
             max_execution_time: 2_000_000,
             max_api_calls: 50,
             fuel_per_call: 20_000_000,
         };
         let executor = PluginExecutor::new(config);
-        assert_eq!(executor.config().max_memory, 128 * 1024 * 1024);
+        assert_eq!(executor.config().max_memory, 128 * limits::MIB);
         assert_eq!(executor.config().max_execution_time, 2_000_000);
         assert_eq!(executor.config().max_api_calls, 50);
         assert_eq!(executor.config().fuel_per_call, 20_000_000);

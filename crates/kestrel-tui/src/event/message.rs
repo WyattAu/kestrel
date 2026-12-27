@@ -6,6 +6,7 @@ use kestrel_core::{
     protocol::{Command, CommandPayload, FolderRole, FrontendKind, Reply},
 };
 use kestrel_engine::EngineHandle;
+use units::time;
 
 use crate::{
     app::{AppState, Mode},
@@ -197,7 +198,10 @@ pub(crate) async fn execute_snooze(handle: &EngineHandle, state: &mut AppState) 
     };
     let now = kestrel_core::clock::SystemClock.now_unix_ms();
     let hour_ms = 3_600_000;
-    let day_ms = 86_400_000;
+    // units::time consts are u64; snooze math stays i64 (unix-ms domain).
+    // Exact, const-folded.
+    #[allow(clippy::cast_possible_wrap)] // 86_400_000 << i64::MAX
+    let day_ms = (time::SECS_PER_DAY * time::MILLIS_PER_SECOND) as i64;
     let default_ms = 12 * hour_ms;
     let until = match state.snooze_selection {
         0 => now + default_ms,
