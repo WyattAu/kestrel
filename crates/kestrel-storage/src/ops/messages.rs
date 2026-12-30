@@ -86,6 +86,11 @@ pub(crate) trait StoreMessagesExt {
         sort: &SortSpec,
     ) -> impl Future<Output = StorageResult<MessagePage>>;
     fn get_message(&self, id: MessageId) -> impl Future<Output = StorageResult<MessageLoad>>;
+    /// Loads summaries for many messages in one query (search hydration fast path).
+    fn get_message_summaries(
+        &self,
+        ids: &[MessageId],
+    ) -> impl Future<Output = StorageResult<Vec<MessageSummary>>>;
     /// Returns decoded bytes for a specific MIME part.
     fn get_attachment_data(
         &self,
@@ -587,6 +592,27 @@ impl StoreMessagesExt for Store {
             }
         }
         Ok(MessageLoad { view, raw })
+    }
+
+    /// Loads summaries for many messages in one query (search hydration fast
+    /// path — avoids per-hit full message loads and MIME re-parse).
+    async fn get_message_summaries(&self, ids: &[MessageId]) -> StorageResult<Vec<MessageSummary>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids_json =
+            serde_json::to_string(&ids.iter().map(ToString::to_string).collect::<Vec<_>>())?;
+        let rows = sqlx::query_as!(
+            MsgRow,
+            "SELECT id, folder_id, uid, internal_date, flags, message_id, in_reply_to, subject,
+                    from_addr, to_addrs, cc_addrs, size, is_read, is_flagged, is_answered,
+                    has_attachments, thread_id
+             FROM messages WHERE id IN (SELECT value FROM json_each(?1))",
+            ids_json
+        )
+        .fetch_all(&self.db.cache.read)
+        .await?;
+        rows.into_iter().map(row_to_summary).collect()
     }
 
     #[instrument(skip_all, fields(message = %message, part_key))]

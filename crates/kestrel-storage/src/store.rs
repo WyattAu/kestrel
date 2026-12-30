@@ -124,6 +124,13 @@ pub enum StoreCommand {
         /// Reply channel.
         reply: oneshot::Sender<Result<MessageLoad, StorageError>>,
     },
+    /// Summaries for many messages in one query (search hydration fast path).
+    GetMessageSummaries {
+        /// Message ids.
+        ids: Vec<MessageId>,
+        /// Reply channel.
+        reply: oneshot::Sender<Result<Vec<MessageSummary>, StorageError>>,
+    },
     /// Decoded bytes for a specific MIME part.
     GetAttachmentData {
         /// Message containing the part.
@@ -614,6 +621,19 @@ impl StorageHandle {
     /// [`KestrelError`] when missing.
     pub async fn get_message(&self, id: MessageId) -> Result<MessageLoad, KestrelError> {
         self.call(move |reply| StoreCommand::GetMessage { id, reply })
+            .await
+    }
+
+    /// Loads summaries for many messages in one query (search hydration fast
+    /// path — skips ids missing from the store).
+    ///
+    /// # Errors
+    /// [`KestrelError`] on storage failure.
+    pub async fn get_message_summaries(
+        &self,
+        ids: Vec<MessageId>,
+    ) -> Result<Vec<MessageSummary>, KestrelError> {
+        self.call(move |reply| StoreCommand::GetMessageSummaries { ids, reply })
             .await
     }
 
@@ -1148,6 +1168,9 @@ fn reply_open_error(cmd: StoreCommand, err: &StorageError) {
         C::GetMessage { reply, .. } => {
             let _ = reply.send(Err(err));
         }
+        C::GetMessageSummaries { reply, .. } => {
+            let _ = reply.send(Err(err));
+        }
         C::GetAttachmentData { reply, .. } => {
             let _ = reply.send(Err(err));
         }
@@ -1298,6 +1321,9 @@ async fn dispatch(store: &Arc<crate::ops::Store>, cmd: StoreCommand) {
         }
         C::GetMessage { id, reply } => {
             let _ = reply.send(store.get_message(id).await);
+        }
+        C::GetMessageSummaries { ids, reply } => {
+            let _ = reply.send(store.get_message_summaries(&ids).await);
         }
         C::GetAttachmentData {
             message,

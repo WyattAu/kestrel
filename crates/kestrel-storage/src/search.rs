@@ -73,7 +73,11 @@ impl SearchHandle {
         let snippet_gen =
             SnippetGenerator::create(&searcher, parsed.as_ref(), self.shared.fields.subject).ok();
 
-        let mut hits = Vec::with_capacity(top.len());
+        // Collect indexed docs first, then hydrate all summaries in ONE
+        // batched query — a per-hit `get_message` would round-trip the store
+        // actor and re-parse the raw MIME blob for every hit.
+        let mut indexed: Vec<(tantivy::TantivyDocument, kestrel_core::ids::MessageId)> =
+            Vec::with_capacity(top.len());
         for doc_addr in top {
             let Ok(doc) = searcher.doc::<tantivy::TantivyDocument>(doc_addr) else {
                 continue;
@@ -85,16 +89,34 @@ impl SearchHandle {
             else {
                 continue;
             };
-            // Authoritative row from SQLite (events-as-hints doctrine);
-            // skip missing rows (deleted between index and search).
-            let Ok(load) = self.storage.get_message(id).await else {
+            indexed.push((doc, id));
+        }
+
+        // Authoritative rows from SQLite (events-as-hints doctrine); rows
+        // deleted between index and search are absent and skipped. On a query
+        // error the result is empty — same skip semantics as per-hit loads.
+        let by_id: std::collections::HashMap<
+            kestrel_core::ids::MessageId,
+            kestrel_core::protocol::MessageSummary,
+        > = self
+            .storage
+            .get_message_summaries(indexed.iter().map(|(_, id)| *id).collect())
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|summary| (summary.id, summary))
+            .collect();
+
+        let mut hits = Vec::with_capacity(indexed.len());
+        for (doc, id) in &indexed {
+            let Some(message) = by_id.get(id) else {
                 continue;
             };
             let snippet = snippet_gen
                 .as_ref()
-                .map(|sg| sg.snippet_from_doc(&doc).to_html());
+                .map(|sg| sg.snippet_from_doc(doc).to_html());
             hits.push(SearchHit {
-                message: load.view.summary,
+                message: message.clone(),
                 snippet,
             });
         }

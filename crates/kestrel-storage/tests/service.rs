@@ -507,6 +507,81 @@ async fn index_and_search_roundtrip() {
 }
 
 #[tokio::test]
+async fn get_message_summaries_batches_and_skips_missing() {
+    let (storage, _index, _search, _c, _d) = setup("batch_summaries").await;
+    let account = storage
+        .upsert_account(NewAccount {
+            name: "B".into(),
+            email: "b@x.example".into(),
+            provider: Provider::Generic,
+            protocol: MailProtocol::Imap,
+            auth_kind: "password".into(),
+            host: String::new(),
+        })
+        .await
+        .unwrap();
+    let folder = storage
+        .upsert_folder(NewFolder {
+            account,
+            remote_name: "INBOX".into(),
+            attributes: vec![],
+            role: Some(FolderRole::Inbox),
+            delimiter: "/".into(),
+            uid_validity: 1,
+            highest_modseq: 0,
+        })
+        .await
+        .unwrap();
+
+    for (i, subject) in ["alpha one", "beta two"].iter().enumerate() {
+        let raw = format!("From: b@example.org\r\nSubject: {subject}\r\n\r\nbody {i}");
+        let blob = storage.write_blob(raw.clone().into_bytes()).await.unwrap();
+        storage
+            .ingest_batch(IngestBatch {
+                messages: vec![IngestMessage {
+                    folder,
+                    uid: u32::try_from(i).unwrap() + 1,
+                    internal_date: 1_700_000_000_000 + i64::try_from(i).unwrap() * 10_000,
+                    flags: vec![],
+                    parsed: parsed(subject, "body", &format!("b{i}@x")),
+                    raw_blob: Some(blob),
+                    raw_size: raw.len() as u64,
+                }],
+            })
+            .await
+            .unwrap();
+    }
+
+    let page = storage
+        .list_messages(folder, Window::default(), SortSpec::default())
+        .await
+        .unwrap();
+    let mut ids: Vec<MessageId> = page.items.iter().map(|m| m.id).collect();
+    assert_eq!(ids.len(), 2);
+
+    // One batched query for both known ids plus one unknown id: the unknown
+    // is skipped (search hydration semantics — no error, no phantom row).
+    ids.push(MessageId::from_uuid(uuid::Uuid::now_v7()));
+    let summaries = storage.get_message_summaries(ids).await.unwrap();
+    assert_eq!(summaries.len(), 2, "unknown id skipped, not errored");
+    let subjects: Vec<&str> = summaries
+        .iter()
+        .map(|s| s.subject.as_deref().unwrap_or_default())
+        .collect();
+    assert!(subjects.contains(&"alpha one"));
+    assert!(subjects.contains(&"beta two"));
+
+    // Empty request → empty result, no query.
+    assert!(
+        storage
+            .get_message_summaries(Vec::new())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn message_view_sanitizes_and_flags_links() {
     let (storage, _i, _s, _c, _d) = setup("view").await;
     let account = storage
