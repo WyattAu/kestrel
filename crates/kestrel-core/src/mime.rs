@@ -18,7 +18,6 @@ use mail_parser::{
     Address as MpAddress, HeaderValue, Message as MpMessage, MessageParser, MessagePart,
     MimeHeaders, PartType,
 };
-
 use units::bytes;
 
 use crate::{
