@@ -116,3 +116,17 @@ Status: **v1.0** · Last updated: 2026-08-31
 | Rackspace | Business-oriented; uses shared `secure.emailsrvr.com` for both IMAP and SMTP. |
 | Mailbox.org | German privacy-focused provider; supports IMAP/SMTP natively. |
 | Migadu | No auto-detection preset; manual host/port configuration required. Privacy-focused Swiss provider. |
+
+## Manual IMAP example for a custom domain
+
+For a mailbox hosted by [Free Custom Domain Email](https://freecustomdomain.email/),
+open **Mail apps** in the provider dashboard, select the mailbox, and create a
+mail app password under **Set up a mail app**.
+
+1. Enter the complete mailbox address in the Kestrel desktop setup wizard.
+   Kestrel treats an unrecognized domain as **Custom IMAP**.
+2. Enter the mail app password in the **Password** step.
+3. In **Review your settings**, enter `mail.freecustomdomain.email:993` as the
+   **IMAP server** and `mail.freecustomdomain.email:587` as the **SMTP server**.
+   The custom account uses implicit TLS for IMAP and STARTTLS for SMTP.
+4. Select **Add Account** to run Kestrel’s connection check.
